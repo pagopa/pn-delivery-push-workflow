@@ -419,6 +419,16 @@ Parameters:
     Default: '-Dreactor.netty.ioWorkerCount=50'
     Description: Java tool options for the Fargate tasks
 
+  CdcEsmLagAlarmThresholdMillis:
+    Type: Number
+    Default: 7200000
+  CdcEsmLagPeriodSeconds:
+    Type: Number
+    Default: 60
+  CdcEsmLagAlarmEvaluationPeriods:
+    Type: Number
+    Default: 1
+
 Conditions:
     UseExternalChannelMock: !Equals [ !Ref ExternalChannelBaseUrl, "Mock" ]
 
@@ -774,6 +784,19 @@ Resources:
             Resource: !Sub arn:aws:s3:::${ESMKinesisFailureNotificationsBucketName}/*
 
   # CDC to NotificationCancellationActionInsert
+  NotificationCancellationActionInsertKinesisLagAlarm:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub "${TemplateBucketBaseUrl}/fragments/esm-alarm.yaml"
+      Parameters:
+        AlarmName: !Sub "${ProjectName}-NotificationCancellationActionInsertLambda-Mapping-IteratorAge-Alarm"
+        AlarmSNSTopicArn: !Ref AlarmSNSTopicArn
+        EventSourceMappingUUID: !Ref NotificationCancellationActionInsertLambdaSource
+        LagThresholdMillis: !Ref CdcEsmLagAlarmThresholdMillis
+        PeriodSeconds: !Ref CdcEsmLagPeriodSeconds
+        EvaluationPeriods: !Ref CdcEsmLagAlarmEvaluationPeriods
+        TreatMissingData: notBreaching
+
   NotificationCancellationActionInsertLambdaSource:
     Type: AWS::Lambda::EventSourceMapping
     DependsOn: NotificationCancellationActionInsertLambdaPolicy
@@ -910,6 +933,19 @@ Resources:
             Resource: !Sub arn:aws:s3:::${ESMKinesisFailureNotificationsBucketName}/*
 
     # CDC to Paper Events Cost Update
+  PaperEventsCostUpdateKinesisLagAlarm:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub "${TemplateBucketBaseUrl}/fragments/esm-alarm.yaml"
+      Parameters:
+        AlarmName: !Sub "${ProjectName}-PaperEventsCostUpdateLambda-Mapping-IteratorAge-Alarm"
+        AlarmSNSTopicArn: !Ref AlarmSNSTopicArn
+        EventSourceMappingUUID: !Ref PaperEventsCostUpdateLambdaKinesisSource
+        LagThresholdMillis: !Ref CdcEsmLagAlarmThresholdMillis
+        PeriodSeconds: !Ref CdcEsmLagPeriodSeconds
+        EvaluationPeriods: !Ref CdcEsmLagAlarmEvaluationPeriods
+        TreatMissingData: notBreaching
+
   PaperEventsCostUpdateLambdaKinesisSource:
     Type: AWS::Lambda::EventSourceMapping
     DependsOn: PaperEventsCostUpdateLambdaPolicy
