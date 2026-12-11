@@ -1,7 +1,9 @@
 package it.pagopa.pn.deliverypushworkflow.middleware.queue.consumer.handler.input;
 
 import it.pagopa.pn.api.dto.events.NotificationViewDelegateInfo;
+import it.pagopa.pn.api.dto.events.NotificationViewActorInfo;
 import it.pagopa.pn.api.dto.events.PnDeliveryNotificationViewedEvent;
+import it.pagopa.pn.deliverypushworkflow.dto.ext.delivery.notificationviewed.NotificationViewedInt;
 import it.pagopa.pn.deliverypushworkflow.action.notificationview.NotificationViewedRequestHandler;
 import it.pagopa.pn.deliverypushworkflow.middleware.queue.consumer.router.SupportedEventType;
 import org.junit.jupiter.api.Test;
@@ -9,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.MessageHeaders;
 
@@ -53,6 +56,20 @@ class NotificationViewedEventHandlerTest {
         handler.handle(PAYLOAD_WITH_DELEGATE, headers);
 
         Mockito.verify(notificationViewedRequestHandler).handleViewNotificationDelivery(Mockito.any());
+    }
+
+    @Test
+    void handlePreservesOriginalActorContext() {
+        NotificationViewActorInfo actorInfo = NotificationViewActorInfo.builder()
+                .cxId("organization").cxType("PG").uid("operator").build();
+        PnDeliveryNotificationViewedEvent.Payload payload = PAYLOAD.toBuilder()
+                .actorInfo(actorInfo).build();
+
+        handler.handle(payload, headers);
+
+        ArgumentCaptor<NotificationViewedInt> captor = ArgumentCaptor.forClass(NotificationViewedInt.class);
+        Mockito.verify(notificationViewedRequestHandler).handleViewNotificationDelivery(captor.capture());
+        assertEquals(actorInfo, captor.getValue().getActorInfo());
     }
 
     @Test
