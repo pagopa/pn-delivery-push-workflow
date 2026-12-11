@@ -64,7 +64,7 @@ public class NotificationViewedRequestHandler {
                     //I processi collegati alla visualizzazione di una notifica vengono effettuati solo la prima volta che la stessa viene visualizzata
                     if(Boolean.FALSE.equals(isNotificationAlreadyViewed) ){
 
-                        PnAuditLogEvent logEvent = generateAuditLog(notificationViewedInt.getIun(), notificationViewedInt.getRecipientIndex(), notificationViewedInt.getRaddInfo(), notificationViewedInt.getDelegateInfo());
+                        PnAuditLogEvent logEvent = generateAuditLog(notificationViewedInt, isRadd);
                         logEvent.log();
 
                         log.debug("Notification is not already viewed - iun={} id={}", notificationViewedInt.getIun(), notificationViewedInt.getRecipientIndex());
@@ -72,7 +72,7 @@ public class NotificationViewedRequestHandler {
                         return Mono.fromCallable(() -> notificationService.getNotificationByIun(notificationViewedInt.getIun()))
                                 .flatMap( notification -> {
                                     NotificationRecipientInt recipient = notificationUtils.getRecipientFromIndex(notification, notificationViewedInt.getRecipientIndex());
-                                    return viewNotification.startVewNotificationProcess(notification, recipient, notificationViewedInt, isRadd)
+                                    return Mono.defer(() -> viewNotification.startVewNotificationProcess(notification, recipient, notificationViewedInt, isRadd))
                                             .doOnNext(processCompleted -> {
                                                 if (Boolean.TRUE.equals(processCompleted)) {
                                                     logEvent.generateSuccess().log();
@@ -88,12 +88,16 @@ public class NotificationViewedRequestHandler {
                 });
     }
 
-    private PnAuditLogEvent generateAuditLog(String iun, Integer recIndex, RaddInfo raddInfo, DelegateInfoInt delegateInfo ) {
+    private PnAuditLogEvent generateAuditLog(NotificationViewedInt notificationViewed, boolean isRadd) {
+        String iun = notificationViewed.getIun();
+        Integer recIndex = notificationViewed.getRecipientIndex();
+        RaddInfo raddInfo = notificationViewed.getRaddInfo();
+        DelegateInfoInt delegateInfo = notificationViewed.getDelegateInfo();
         PnAuditLogBuilder auditLogBuilder = new PnAuditLogBuilder();
         boolean viewedFromDelegate = delegateInfo != null;
         
         PnAuditLogEventType type = viewedFromDelegate ? PnAuditLogEventType.AUD_NT_VIEW_DEL : PnAuditLogEventType.AUD_NT_VIEW_RCP;
-        return auditLogBuilder
+        auditLogBuilder
                 .before(type, "View notification - iun={} id={} " +
                                 "raddType={} raddTransactionId={} internalDelegateId={} mandateId={}",
                         iun,
@@ -103,7 +107,8 @@ public class NotificationViewedRequestHandler {
                         viewedFromDelegate ? delegateInfo.getInternalId() : null,
                         viewedFromDelegate ? delegateInfo.getMandateId() : null
                 )
-                .iun(iun)
+                .iun(iun);
+        return NotificationViewAuditLogUtils.enrichWithActor(auditLogBuilder, notificationViewed, isRadd)
                 .build();
     }
 

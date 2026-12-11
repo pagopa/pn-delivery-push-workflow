@@ -1,6 +1,7 @@
 package it.pagopa.pn.deliverypushworkflow.middleware.queue.consumer.handler.input;
 
 import it.pagopa.pn.api.dto.events.NotificationViewDelegateInfo;
+import it.pagopa.pn.api.dto.events.NotificationViewActorInfo;
 import it.pagopa.pn.api.dto.events.PnDeliveryNotificationViewedEvent;
 import it.pagopa.pn.deliverypushworkflow.action.notificationview.NotificationViewedRequestHandler;
 import it.pagopa.pn.deliverypushworkflow.dto.ext.datavault.RecipientTypeInt;
@@ -58,7 +59,11 @@ public class NotificationViewedEventHandler implements EventHandler<PnDeliveryNo
             DelegateInfoInt delegateInfo = mapExternalToInternal(delegateBasicInfo);
             String sourceChannel = pnDeliveryNewNotificationEvent.getPayload().getSourceChannel();
             String sourceChannelDetail = pnDeliveryNewNotificationEvent.getPayload().getSourceChannelDetails();
-            notificationViewedRequestHandler.handleViewNotificationDelivery(buildNotificationViewedInt(iun, recipientIndex, delegateInfo, viewedDate, sourceChannel, sourceChannelDetail));
+            NotificationViewActorInfo actorInfo = payload.getActorInfo();
+            if (actorInfo == null) {
+                log.warn("Notification viewed event has no actor context; only delegate identity can be recovered - iun={} recIndex={}", iun, recipientIndex);
+            }
+            notificationViewedRequestHandler.handleViewNotificationDelivery(buildNotificationViewedInt(iun, recipientIndex, delegateInfo, viewedDate, sourceChannel, sourceChannelDetail, actorInfo));
 
             log.logEndingProcess(processName);
         } catch (Exception ex) {
@@ -84,11 +89,12 @@ public class NotificationViewedEventHandler implements EventHandler<PnDeliveryNo
         return delegateInfo;
     }
 
-    private NotificationViewedInt buildNotificationViewedInt(String iun, int recipientIndex, DelegateInfoInt delegateInfo, Instant viewedDate, String sourceChannel, String sourceChannelDetail) {
+    private NotificationViewedInt buildNotificationViewedInt(String iun, int recipientIndex, DelegateInfoInt delegateInfo, Instant viewedDate, String sourceChannel, String sourceChannelDetail, NotificationViewActorInfo actorInfo) {
         return NotificationViewedInt.builder()
                 .iun(iun)
                 .recipientIndex(recipientIndex)
                 .delegateInfo(delegateInfo)
+                .actorInfo(actorInfo)
                 .viewedDate(viewedDate)
                 .sourceChannel(sourceChannel)
                 .sourceChannelDetails(sourceChannelDetail)
