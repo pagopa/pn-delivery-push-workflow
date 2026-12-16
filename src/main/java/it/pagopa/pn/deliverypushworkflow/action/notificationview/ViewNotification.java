@@ -16,6 +16,7 @@ import it.pagopa.pn.deliverypushworkflow.dto.ext.delivery.notification.Notificat
 import it.pagopa.pn.deliverypushworkflow.dto.ext.delivery.notificationviewed.NotificationViewedInt;
 import it.pagopa.pn.deliverypushworkflow.dto.timeline.TimelineElementInternal;
 import it.pagopa.pn.deliverypushworkflow.service.*;
+import it.pagopa.pn.deliverypushworkflow.utils.AuditLogUtils;
 import it.pagopa.pn.deliverypushworkflow.utils.MetricUtils;
 import lombok.CustomLog;
 import lombok.RequiredArgsConstructor;
@@ -50,7 +51,7 @@ public class ViewNotification {
         return checkThatAllAttachmentsArePresent(notification, isRadd)
                 .flatMap(allAttachmentsPresent -> {
                     if (Boolean.FALSE.equals(allAttachmentsPresent)) {
-                        auditFlowBlocked(notificationViewed);
+                        auditFlowBlocked(notificationViewed, isRadd);
                         return Mono.just(false);
                     }
 
@@ -123,15 +124,16 @@ public class ViewNotification {
         return false;
     }
 
-    private void auditFlowBlocked(NotificationViewedInt notificationViewed) {
+    private void auditFlowBlocked(NotificationViewedInt notificationViewed, boolean isRadd) {
         PnAuditLogEventType type = notificationViewed.getDelegateInfo() != null
                 ? PnAuditLogEventType.AUD_NT_VIEW_DEL
                 : PnAuditLogEventType.AUD_NT_VIEW_RCP;
 
-        new PnAuditLogBuilder()
+        PnAuditLogBuilder builder = new PnAuditLogBuilder()
                 .before(type, "View notification blocked: at least one attachment is not available - iun={} id={}",
                         notificationViewed.getIun(), notificationViewed.getRecipientIndex())
-                .iun(notificationViewed.getIun())
+                .iun(notificationViewed.getIun());
+        AuditLogUtils.enrichWithActor(builder, isRadd ? null : notificationViewed.getActorInfo())
                 .build()
                 .generateWarning("View notification flow blocked due to missing attachment")
                 .log();
