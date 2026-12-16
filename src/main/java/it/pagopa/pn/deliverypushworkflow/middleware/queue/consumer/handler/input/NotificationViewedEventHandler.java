@@ -61,7 +61,7 @@ public class NotificationViewedEventHandler implements EventHandler<PnDeliveryNo
             String sourceChannelDetail = pnDeliveryNewNotificationEvent.getPayload().getSourceChannelDetails();
             NotificationViewActorInfo actorInfo = payload.getActorInfo();
             if (actorInfo == null) {
-                log.warn("Notification viewed event has no actor context; only delegate identity can be recovered - iun={} recIndex={}", iun, recipientIndex);
+                log.warn("Notification viewed event has no actor context; audit authorization fields will not be enriched - iun={} recIndex={}", iun, recipientIndex);
             }
             notificationViewedRequestHandler.handleViewNotificationDelivery(buildNotificationViewedInt(iun, recipientIndex, delegateInfo, viewedDate, sourceChannel, sourceChannelDetail, actorInfo));
 

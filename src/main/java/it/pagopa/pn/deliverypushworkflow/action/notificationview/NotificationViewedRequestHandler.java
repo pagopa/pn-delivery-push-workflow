@@ -11,6 +11,7 @@ import it.pagopa.pn.deliverypushworkflow.dto.ext.delivery.notificationviewed.Not
 import it.pagopa.pn.deliverypushworkflow.dto.mandate.DelegateInfoInt;
 import it.pagopa.pn.deliverypushworkflow.dto.radd.RaddInfo;
 import it.pagopa.pn.deliverypushworkflow.service.NotificationService;
+import it.pagopa.pn.deliverypushworkflow.utils.AuditLogUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -108,7 +109,7 @@ public class NotificationViewedRequestHandler {
                         viewedFromDelegate ? delegateInfo.getMandateId() : null
                 )
                 .iun(iun);
-        return NotificationViewAuditLogUtils.enrichWithActor(auditLogBuilder, notificationViewed, isRadd)
+        return AuditLogUtils.enrichWithActor(auditLogBuilder, isRadd ? null : notificationViewed.getActorInfo())
                 .build();
     }
 

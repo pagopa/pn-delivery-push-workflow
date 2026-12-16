@@ -1,4 +1,4 @@
-package it.pagopa.pn.deliverypushworkflow.action.notificationview;
+package it.pagopa.pn.deliverypushworkflow.utils;
 
 import it.pagopa.pn.api.dto.events.NotificationViewActorInfo;
 import it.pagopa.pn.commons.log.PnAuditLogBuilder;
@@ -16,7 +16,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class NotificationViewAuditLogUtilsTest {
+class AuditLogUtilsTest {
     @ParameterizedTest
     @EnumSource(RecipientTypeInt.class)
     void originalActorIsKeptInEveryAuditResult(RecipientTypeInt type) {
@@ -25,7 +25,7 @@ class NotificationViewAuditLogUtilsTest {
                         .cxId("actor").cxType(type.getValue()).uid("user").build())
                 .build();
 
-        PnAuditLogEvent event = NotificationViewAuditLogUtils.enrichWithActor(builder(), viewed, false).build();
+        PnAuditLogEvent event = AuditLogUtils.enrichWithActor(builder(), viewed.getActorInfo()).build();
 
         assertEquals(Map.of(MDCUtils.MDC_CX_ID_KEY, "actor",
                 MDCUtils.MDC_PN_CX_TYPE_KEY, type.getValue(),
@@ -42,30 +42,27 @@ class NotificationViewAuditLogUtilsTest {
                 .delegateInfo(DelegateInfoInt.builder().internalId("delegate").delegateType(RecipientTypeInt.PF).build())
                 .build();
 
-        PnAuditLogEvent event = NotificationViewAuditLogUtils.enrichWithActor(builder(), viewed, false).build();
+        PnAuditLogEvent event = AuditLogUtils.enrichWithActor(builder(), viewed.getActorInfo()).build();
 
         assertEquals("original", event.getMdc().get(MDCUtils.MDC_CX_ID_KEY));
         assertEquals("operator", event.getMdc().get(MDCUtils.MDC_PN_UID_KEY));
     }
 
     @Test
-    void oldDelegateEventStillProvidesItsActor() {
+    void delegateMetadataDoesNotSupplyActorContext() {
         NotificationViewedInt viewed = NotificationViewedInt.builder()
                 .delegateInfo(DelegateInfoInt.builder()
                         .internalId("delegate").delegateType(RecipientTypeInt.PG).operatorUuid("operator").build())
                 .build();
 
-        PnAuditLogEvent event = NotificationViewAuditLogUtils.enrichWithActor(builder(), viewed, false).build();
+        PnAuditLogEvent event = AuditLogUtils.enrichWithActor(builder(), viewed.getActorInfo()).build();
 
-        assertEquals(Map.of(MDCUtils.MDC_CX_ID_KEY, "delegate",
-                MDCUtils.MDC_PN_CX_TYPE_KEY, "PG",
-                MDCUtils.MDC_PN_UID_KEY, "operator"), event.getMdc());
+        assertTrue(event.getMdc().isEmpty());
     }
 
     @Test
     void oldRecipientEventDoesNotInventAnActor() {
-        PnAuditLogEvent event = NotificationViewAuditLogUtils.enrichWithActor(
-                builder(), NotificationViewedInt.builder().build(), false).build();
+        PnAuditLogEvent event = AuditLogUtils.enrichWithActor(builder(), null).build();
 
         assertTrue(event.getMdc().isEmpty());
     }
@@ -76,19 +73,15 @@ class NotificationViewAuditLogUtilsTest {
                 .actorInfo(NotificationViewActorInfo.builder().cxId("organization").cxType("PG").build())
                 .build();
 
-        PnAuditLogEvent event = NotificationViewAuditLogUtils.enrichWithActor(builder(), viewed, false).build();
+        PnAuditLogEvent event = AuditLogUtils.enrichWithActor(builder(), viewed.getActorInfo()).build();
 
         assertFalse(event.getMdc().containsKey(MDCUtils.MDC_PN_UID_KEY));
     }
 
     @Test
-    void raddContextIsNotReplaced() {
-        NotificationViewedInt viewed = NotificationViewedInt.builder()
-                .actorInfo(NotificationViewActorInfo.builder().cxId("recipient").cxType("PF").build())
-                .build();
-
-        PnAuditLogEvent event = NotificationViewAuditLogUtils.enrichWithActor(
-                builder().mdcEntry(MDCUtils.MDC_CX_ID_KEY, "radd"), viewed, true).build();
+    void absentActorDoesNotReplaceExistingContext() {
+        PnAuditLogEvent event = AuditLogUtils.enrichWithActor(
+                builder().mdcEntry(MDCUtils.MDC_CX_ID_KEY, "radd"), null).build();
 
         assertEquals(Map.of(MDCUtils.MDC_CX_ID_KEY, "radd"), event.getMdc());
     }
